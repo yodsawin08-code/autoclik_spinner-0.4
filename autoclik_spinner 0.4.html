@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autoclik Spinner 0.10.14 (Quota Refund & Audio)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;800&family=Orbitron:wght@500;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        :root { 
+            --primary: #FF6600;       
+            --primary-dark: #CC5200; 
+            --accent: #FFFFFF;        
+            --bg-dark: #111111;
+            --panel-bg: #1e1e1e;
+            --text-main: #FFFFFF;    
+            --text-light: #AAAAAA;   
+            --border-color: #333;
+            --success: #28a745;
+            --danger: #dc3545;
+        }
+        
+        body { 
+            background: var(--bg-dark); color: var(--text-main); font-family: 'Kanit', sans-serif; 
+            margin: 0; display: flex; height: 100vh; overflow: hidden;
+            background-image: linear-gradient(rgba(0,0,0,0.9), rgba(0,0,0,0.95)), url('main_bg.jpg');
+            background-size: cover; background-position: center;
+        }
+
+        /* =========================================
+           CONTROLLER MODE (Dashboard Layout)
+           ========================================= */
+        body.controller-mode {
+            overflow-y: auto;
+            display: block;
+            padding: 20px;
+        }
+
+        body.controller-mode .stage { display: none; }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+            height: calc(100vh - 40px);
+            padding-bottom: 50px; /* Space for scrolling */
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex; flex-direction: column; gap: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        .panel-header {
+            font-size: 1.2rem; font-weight: bold; color: var(--primary);
+            border-bottom: 2px solid var(--primary); padding-bottom: 10px; margin-bottom: 5px;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+
+        .control-column { display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+        .data-column { display: flex; flex-direction: column; gap: 20px; overflow: hidden; }
+
+        select, textarea, input[type="text"] {
+            width: 100%; background: #2a2a2a; border: 1px solid #444; color: #fff;
+            padding: 12px; border-radius: 6px; font-family: 'Kanit'; font-size: 1rem;
+            outline: none; transition: border 0.3s; box-sizing: border-box;
+        }
+        select:focus, textarea:focus { border-color: var(--primary); }
+        textarea { height: 120px; resize: vertical; }
+
+        .dashboard-table-container {
+            flex-grow: 1; overflow-y: auto;
+            background: #252525; border-radius: 8px;
+            border: 1px solid #333;
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #333; color: var(--primary); position: sticky; top: 0; padding: 12px; text-align: left; }
+        td { padding: 12px; border-bottom: 1px solid #444; color: #ddd; vertical-align: middle; }
+        tr:nth-child(even) { background: #2a2a2a; }
+        tr:hover { background: #333; }
+        
+        .promo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .promo-thumb {
+            width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px;
+            cursor: pointer; border: 2px solid #444; transition: 0.2s; opacity: 0.6;
+        }
+        .promo-thumb:hover { opacity: 1; border-color: #666; }
+        .promo-thumb.active-live {
+            border: 3px solid #00ff00; opacity: 1;
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.4); transform: scale(1.02);
+        }
+
+        .btn-block {
+            width: 100%; padding: 15px; border: none; border-radius: 8px;
+            font-weight: bold; font-size: 1.1rem; cursor: pointer; color: #fff;
+            transition: 0.2s; font-family: 'Kanit'; text-transform: uppercase;
+        }
+        .btn-open { background: var(--success); box-shadow: 0 4px 0 #1e7e34; margin-bottom: 10px; }
+        .btn-open:active { transform: translateY(4px); box-shadow: none; }
+        
+        /* Spin Button Styles */
+        .btn-spin { background: linear-gradient(to right, #FF6600, #FF4500); box-shadow: 0 4px 0 #cc5200; font-size: 1.5rem; }
+        .btn-spin:active { transform: translateY(4px); box-shadow: none; }
+        /* Disabled State */
+        .btn-spin:disabled { background: #555; box-shadow: none; cursor: not-allowed; opacity: 0.6; transform: none; }
+        
+        .btn-stop { background: #dc3545; box-shadow: 0 4px 0 #a71d2a; display: none; font-size: 1.5rem; }
+        
+        .btn-reset { background: #444; color: #ccc; margin-top: 10px; font-size: 0.9rem; padding: 10px; }
+        .btn-reset:hover { background: #d9534f; color: white; }
+
+        .btn-save { background: #17a2b8; margin-top: 5px; font-size: 0.9rem; padding: 10px; }
+
+        /* Excel Button Group */
+        .btn-upload-excel {
+            background: #217346; color: white; font-size: 0.9rem; padding: 8px; border-radius: 4px; border:none; cursor: pointer; width: 100%;
+        }
+        .btn-upload-excel:hover { background: #1e6b41; }
+
+        .btn-dq {
+            background: transparent; border: 1px solid #dc3545; color: #dc3545;
+            border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 0.8rem;
+            transition: 0.2s;
+        }
+        .btn-dq:hover { background: #dc3545; color: #fff; }
+
+        /* BGM Controls */
+        .bgm-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
+        .btn-bgm { padding: 8px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: bold; }
+        .btn-bgm.play { background: #28a745; }
+        .btn-bgm.stop { background: #dc3545; }
+        .btn-bgm.fade { background: #ffc107; color: #000; } /* Fade Out */
+        .btn-bgm.fade-in { background: #17a2b8; color: #fff; } /* Fade In */
+        
+        .vol-container { grid-column: span 2; display: flex; align-items: center; gap: 10px; background: #252525; padding: 5px 10px; border-radius: 4px; margin-top: 5px; }
+        input[type=range] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+
+        .status-badge {
+            display: inline-block; padding: 5px 10px; border-radius: 20px;
+            background: #333; color: #888; font-size: 0.8rem; margin-top: 5px;
+        }
+        .status-badge.connected { background: rgba(40, 167, 69, 0.2); color: #28a745; border: 1px solid #28a745; }
+
+        /* =========================================
+           RECEIVER MODE (Display Screen)
+           ========================================= */
+        body.receiver-mode { display: flex; }
+        body.receiver-mode .dashboard-grid { display: none !important; }
+        .stage { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; width: 100%; height: 100%; }
+        
+        /* Logos */
+        .brand-logo { position: absolute; top: 40px; right: 50px; width: 200px; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.5)); z-index: 50; }
+        .acg-logo { position: absolute; top: 40px; left: 50px; width: 180px; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.5)); z-index: 50; }
+
+        /* --- PRIZE CARD (UPDATED SIZE & FONT) --- */
+        .prize-floating-card {
+            position: absolute; 
+            top: 55%;                 
+            left: 30px;               
+            transform: translateY(-50%); 
+            width: 320px;             
+            z-index: 60; 
+            text-align: center;
+            background: rgba(0,0,0,0.4); 
+            backdrop-filter: blur(10px);
+            padding: 20px;            
+            border-radius: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+        
+        .prize-img-glow {
+            max-width: 100%;       
+            max-height: 260px;     
+            width: auto;
+            height: auto;
+            object-fit: contain;  
+            display: block;
+            margin: 0 auto 15px auto;       
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3)); 
+            border-radius: 8px;
+        }
+
+        .prize-text-glow {
+            font-family: 'Kanit', sans-serif;
+            font-size: 1.8rem;      
+            font-weight: 800;       
+            color: #fff;
+            text-transform: uppercase; 
+            text-shadow: 0 2px 5px rgba(0,0,0,0.9); 
+            margin: 0; 
+            line-height: 1.2;
+        }
+        
+        .prize-qty-badge {
+            display: inline-block; 
+            background: var(--primary); 
+            color: #000;
+            padding: 4px 15px; 
+            border-radius: 20px; 
+            font-family: 'Kanit', sans-serif;
+            font-weight: 800;       
+            font-size: 1.1rem;      
+            margin-top: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        /* --- RIGHT SIDEBAR WINNER LIST (UPDATED FONT) --- */
+        .winner-list-sidebar {
+            position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+            width: 320px; 
+            max-height: 60vh;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(15px);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px; z-index: 40;
+            display: flex; flex-direction: column;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+        }
+        .winner-list-title {
+            color: var(--primary); font-size: 1.4rem; font-weight: 900; 
+            font-family: 'Kanit', sans-serif;
+            text-transform: uppercase; margin-bottom: 15px; border-bottom: 1px solid #444;
+            padding-bottom: 10px; text-align: center; letter-spacing: 1px;
+        }
+        .winner-list-items {
+            overflow-y: hidden; display: flex; flex-direction: column; gap: 10px;
+        }
+        .winner-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px; background: rgba(255,255,255,0.08); border-radius: 8px;
+            border-left: 4px solid var(--primary);
+            animation: slideInRight 0.5s ease-out;
+        }
+        @keyframes slideInRight { from { transform: translateX(50px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        
+        .w-name { 
+            font-family: 'Kanit', sans-serif;
+            font-weight: 600; 
+            font-size: 1.4rem; 
+            color: #fff; 
+        }
+        .w-prize { 
+            font-family: 'Kanit', sans-serif;
+            font-size: 0.9rem; 
+            color: #bbb; 
+        }
+
+        /* GAUGE AREA */
+        .gauge-container {
+            position: relative; width: 500px; height: 500px;
+            background-image: url('pattern.png');
+            background-size: contain; background-repeat: no-repeat; background-position: center;
+            border-radius: 50%;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8), inset 0 0 60px rgba(0,0,0,0.9);
+            border: 5px solid #444; transition: transform 0.3s;
+            background-color: #111; 
+            margin-top: 0; 
+            z-index: 10;   
+        }
+        
+        .needle { 
+            position: absolute; width: 6px; height: 180px; 
+            background: linear-gradient(to top, var(--primary) 50%, #fff 100%); 
+            top: 50%; left: 50%; transform-origin: bottom center; 
+            transform: translate(-50%, -100%) rotate(-120deg);
+            z-index: 10; border-radius: 50px 50px 0 0; 
+            filter: drop-shadow(0 0 8px var(--primary));
+            transition: transform 0.1s linear; 
+        }
+        .center-cap { 
+            width: 46px; height: 46px; background: #222; border: 3px solid var(--primary); 
+            border-radius: 50%; position: absolute; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); z-index: 11; box-shadow: 0 0 15px rgba(255,102,0,0.5);
+        }
+
+        .odometer-box {
+            margin-top: -60px; background: #000; border: 4px solid var(--primary); border-radius: 15px;
+            padding: 15px 40px; min-width: 450px; text-align: center;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6); z-index: 20; position: relative; overflow: hidden; transition: transform 0.3s;
+        }
+        .odometer-label { color: var(--primary); font-size: 0.9rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 5px; font-weight: bold; }
+        #display-name {
+            font-family: 'Orbitron', monospace; font-size: 3rem; font-weight: 900; color: #fff;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3); white-space: nowrap; height: 70px; line-height: 70px; transition: filter 0.2s;
+        }
+        .blur-fast { filter: blur(3px); opacity: 0.8; transform: scale(1.02); color: var(--primary) !important; text-shadow: 0 0 20px var(--primary) !important; }
+
+        /* Overlays */
+        #flash-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; opacity: 0; pointer-events: none; z-index: 999; }
+        @keyframes flashAnim { 0% { opacity: 0; } 10% { opacity: 0.5; } 100% { opacity: 0; } }
+
+        #promo-overlay {
+            position: absolute; inset: 0; z-index: 500;
+            background: rgba(0,0,0,0.9); backdrop-filter: blur(5px);
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        #promo-overlay.active { opacity: 1; pointer-events: auto; }
+        #promo-image {
+            max-width: 90%; max-height: 90%;
+            border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            border: 2px solid var(--primary);
+            transform: scale(0.9); transition: transform 0.4s cubic-bezier(0.17, 0.67, 0.33, 1.4);
+        }
+        #promo-overlay.active #promo-image { transform: scale(1); }
+
+        .corner-btn {
+            position: fixed; bottom: 80px; /* Lift up slightly above ticker */ 
+            background: #222; color: var(--primary);
+            border: 2px solid var(--primary); padding: 10px; border-radius: 12px;
+            cursor: pointer; z-index: 200; transition: 0.3s; font-family: 'Kanit'; font-weight: bold;
+            display: flex; align-items: center; justify-content: center; width: 50px; height: 50px; font-size: 1.2rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+        .corner-btn:hover { background: var(--primary); color: #fff; }
+        .btn-mute { left: 20px; }
+        .btn-fullscreen { right: 20px; width: auto; padding: 0 25px; }
+
+        /* --- TICKER STYLES --- */
+        .ticker-wrap {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background: #111; 
+            border-top: 4px solid var(--primary);
+            overflow: hidden;
+            z-index: 90; 
+            display: flex;
+            align-items: center;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.8);
+        }
+        .ticker-content {
+            display: inline-block;
+            white-space: nowrap;
+            padding-left: 100%; 
+            animation-name: ticker;
+            animation-iteration-count: infinite;
+            animation-timing-function: linear;
+            
+            /* Font Styles */
+            font-family: 'Kanit', sans-serif;
+            font-size: 2rem; 
+            font-weight: 600;
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        
+        @keyframes ticker {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-100%, 0, 0); }
+        }
+
+    </style>
+</head>
+<body class="controller-mode"> 
+
+    <audio id="sfx-start" src="sound_start.mp3" preload="auto"></audio>
+    <audio id="sfx-rev" src="sound_rev.mp3" loop preload="auto"></audio>
+    <audio id="sfx-brake" src="sound_brake.mp3" preload="auto"></audio>
+    <audio id="sfx-win" src="sound_win.mp3" preload="auto"></audio>
+    <audio id="bgm-player" loop preload="auto"></audio>
+
+    <div id="flash-overlay"></div>
+    <div id="promo-overlay">
+        <img id="promo-image" src="" alt="Promotion">
+    </div>
+
+    <div class="ticker-wrap" id="ticker-wrap" style="display:none;">
+        <div class="ticker-content" id="display-ticker-text">
+            ยินดีต้อนรับเข้าสู่กิจกรรม Autoclik Lucky Draw ลุ้นรับของรางวัลมากมาย!
+        </div>
+    </div>
+
+    <div id="display-controls" style="display:none;">
+        <button class="corner-btn btn-mute" onclick="toggleMute()">🔊</button>
+        <button class="corner-btn btn-fullscreen" id="btn-fs-toggle" onclick="togglePresentationMode()">⛶</button>
+    </div>
+
+    <div class="stage">
+        <img src="logo2.png" class="acg-logo" alt="ACG">
+        <img src="logo.png" class="brand-logo" alt="Autoclik" onerror="this.src='logo.png';">
+        
+        <div class="prize-floating-card">
+            <img id="stage-prize-img" src="" style="display:none;" class="prize-img-glow">
+            <h1 class="prize-text-glow" id="stage-prize-name">SELECT PRIZE</h1>
+            <div class="prize-qty-badge" id="stage-prize-qty">READY</div>
+        </div>
+
+        <div class="winner-list-sidebar">
+            <div class="winner-list-title">🏆 Recent Winners</div>
+            <div class="winner-list-items" id="receiver-winner-list">
+                </div>
+        </div>
+
+        <div class="gauge-container" id="gauge-container">
+            <div class="needle" id="needle"></div>
+            <div class="center-cap"></div>
+        </div>
+        <div class="odometer-box" id="odometer-box">
+            <div class="odometer-label">LUCKY DRAW ODOMETER</div>
+            <div id="display-name">--- READY ---</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        
+        <div class="control-column">
+            
+            <div class="panel">
+                <div class="panel-header">1. การเชื่อมต่อ</div>
+                <button class="btn-block btn-open" onclick="openPopup()">🖥️ เปิดจอแสดงผล (Open Display)</button>
+                <div class="status-badge" id="conn-status">⚪ Waiting for connection...</div>
+                <button class="btn-block btn-save" onclick="sendDataToChild()">🔄 Force Sync</button>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">🎵 Background Music</div>
+                <input type="file" id="bgm-input" accept="audio/*" onchange="handleBgmUpload(event)" style="font-size:0.8rem;">
+                <div class="bgm-controls">
+                    <button class="btn-bgm play" onclick="sendBGM('PLAY')">▶️ Play</button>
+                    <button class="btn-bgm stop" onclick="sendBGM('STOP')">⏹️ Stop</button>
+                    <button class="btn-bgm fade-in" onclick="sendBGM('FADE_IN')">📈 Fade In</button>
+                    <button class="btn-bgm fade" onclick="sendBGM('FADE_OUT')">📉 Fade Out</button>
+                    
+                    <div class="vol-container">
+                        <span style="font-size:1.2rem;">🔊</span>
+                        <input type="range" id="bgm-vol" min="0" max="1" step="0.05" value="0.5" oninput="sendBGM('VOLUME', this.value)">
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">2. ควบคุมการหมุน</div>
+                <div style="display:flex; gap:5px; margin-bottom:5px;">
+                    <div style="flex:1; color:#ccc; font-size:0.9rem; align-self:center;">ความนาน:</div>
+                    <select id="spin-duration" style="flex:2; padding:8px;">
+                        <option value="1000">🚀 เร็วมาก (1 วินาที)</option>
+                        <option value="3000" selected>⚡ ปกติ (3 วินาที)</option>
+                        <option value="5000">🔥 ตื่นเต้น (5 วินาที)</option>
+                        <option value="8000">😱 ลุ้นระทึก (8 วินาที)</option>
+                    </select>
+                </div>
+                
+                <button class="btn-block btn-spin" id="btn-remote-start" onclick="remoteCommand('SPIN')">▶️ SPIN START</button>
+                <button class="btn-block btn-stop" id="btn-remote-stop" onclick="remoteCommand('STOP')">⏹️ BRAKE / STOP</button>
+                <div style="font-size:0.8rem; color:#888; text-align:center; margin-top:5px;">
+                    รางวัลปัจจุบัน: <strong id="dash-prize-name" style="color:var(--primary)">-</strong><br>
+                    คงเหลือ: <span id="dash-prize-qty">-</span>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">5. แถบตัวหนังสือวิ่ง (Ticker)</div>
+                <textarea id="ticker-input" style="height:80px;" placeholder="พิมพ์ข้อความที่ต้องการให้วิ่งที่นี่... (ไม่จำกัดความยาว)"></textarea>
+                
+                <div style="display:flex; align-items:center; gap:10px; margin-top:5px;">
+                    <span style="font-size:0.8rem; color:#aaa;">ความเร็ว:</span>
+                    <input type="range" id="ticker-spd" min="5" max="600" value="80" style="flex:1;">
+                    <span style="font-size:0.8rem; color:#aaa;">(เร็ว - ช้า)</span>
+                </div>
+                
+                <button class="btn-block btn-save" style="margin-top:10px; background: #6f42c1;" onclick="sendTickerUpdate()">📢 อัพเดทข้อความ (Update)</button>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">3. จัดการรูปโปรโมชั่น</div>
+                <label class="promo-uploader">
+                    + คลิกเพิ่มรูปภาพ (JPG/PNG)
+                    <input type="file" id="promo-input" multiple accept="image/*" style="display:none" onchange="handlePromoUpload(event)">
+                </label>
+                <div class="promo-grid" id="promo-grid"></div>
+                <div style="font-size:0.8rem; color:#666;">* กดที่รูป 1 ครั้งเพื่อโชว์ / กดซ้ำเพื่อเอาลง</div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">4. ข้อมูลรางวัล & รายชื่อ</div>
+                <select id="prize-selector" onchange="updatePrizeSelection()"></select>
+                
+                <div style="margin-top:10px; font-weight:bold; color:#ccc;">รายชื่อผู้เล่น:</div>
+                
+                <div style="display:flex; gap:5px; margin-bottom:5px;">
+                    <select id="excel-col-select" style="width:100px; padding:0 10px; background:#1e6b41; color:white; border:none; border-radius:4px; cursor:pointer; font-size:0.9rem;">
+                        <option value="0">Column A</option>
+                        <option value="1">Column B</option>
+                        <option value="2">Column C</option>
+                        <option value="3">Column D</option>
+                        <option value="4">Column E</option>
+                    </select>
+                    <label class="btn-upload-excel" style="flex:1; margin-bottom:0; text-align:center; display:block;">
+                        📄 อัพโหลด Excel
+                        <input type="file" id="excel-input" accept=".xlsx" style="display:none" onchange="handleExcelUpload(event)">
+                    </label>
+                </div>
+
+                <textarea id="name-input" placeholder="วางรายชื่อที่นี่... (1 บรรทัด = 1 ชื่อ)"></textarea>
+                <div style="font-size:0.8rem; text-align:right;">จำนวน: <span id="count" style="color:var(--primary)">0</span> คน</div>
+                
+                <button class="btn-block btn-reset" onclick="resetSystem()">⚠️ RESET FACTORY</button>
+                <button class="btn-block btn-save" style="background:#444;" onclick="exportWinners()">📥 EXPORT CSV</button>
+            </div>
+
+        </div>
+
+        <div class="data-column">
+            <div class="panel" style="height:100%; padding:0; overflow:hidden; display:flex; flex-direction:column;">
+                <div style="padding:15px; border-bottom:1px solid #333; display:flex; justify-content:space-between; align-items:center;">
+                    <div class="panel-header" style="border:none; margin:0;">🏆 Real-time Winner Dashboard</div>
+                    <div style="font-size:0.8rem; color:#888;">Updated: Live</div>
+                </div>
+                
+                <div class="dashboard-table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:10%;">#</th>
+                                <th style="width:35%;">รางวัล</th>
+                                <th style="width:35%;">ผู้โชคดี</th>
+                                <th style="width:20%; text-align:center;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-table-body">
+                            <tr><td colspan="4" style="text-align:center; color:#666; padding:20px;">ยังไม่มีประวัติผู้ชนะ</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- MODE DETECTION ---
+        let isReceiver = false;
+        let popupWindow = null;
+        let currentActiveImageSrc = null; 
+
+        if (window.opener) {
+            isReceiver = true;
+            document.body.classList.remove('controller-mode');
+            document.body.classList.add('receiver-mode');
+            document.title = "Autoclik Display (Receiver)";
+            document.getElementById('display-controls').style.display = 'flex';
+            // Show ticker in receiver mode
+            document.getElementById('ticker-wrap').style.display = 'flex';
+        }
+
+        // --- DATA STRUCTURE (UPDATED NAMES TO MATCH IMAGE LOGIC) ---
+        const defaultPrizes = [
+            { name: "Phone 17 / 256GB", total: 1, current: 1 },
+            { name: "iPad 128 GB / WIFI", total: 2, current: 2 },
+            { name: "Xiaomi Robot Vacuum E5", total: 2, current: 2 },
+            { name: "Xiaomi Smart Air Purifier 4 Compact", total: 4, current: 4 },
+            { name: "Xiaomi Redmi Watch 3 Active", total: 6, current: 6 },
+            { name: "บัตรโลตัส 500 บาท", total: 15, current: 15 },
+            { name: "บัตรโลตัส 300 บาท", total: 15, current: 15 },
+            { name: "บัตรโลตัส 200 บาท", total: 15, current: 15 },
+            { name: "รางวัลพิเศษ", total: 999, current: 999, isInfinite: true } 
+        ];
+
+        let prizesData = JSON.parse(JSON.stringify(defaultPrizes));
+        let selectedPrizeIndex = 0;
+        let names = []; 
+        let winnersLog = []; 
+        let isRunning = false; 
+        let animationFrameId; 
+        let isMuted = false;
+        
+        // Ticker State
+        let tickerMessage = "ยินดีต้อนรับเข้าสู่กิจกรรม Autoclik Lucky Draw ลุ้นรับของรางวัลมากมาย!";
+        let tickerSpeed = 80; 
+        
+        // Receiver Specific Ticker State (For Sync Checking)
+        let currentTickerMsg = "";
+        let currentTickerSpd = 0;
+        
+        // Audio State
+        let fadeInterval = null;
+        let baseBgmVolume = 0.5;
+
+        // Elements
+        const elName = document.getElementById('display-name'); 
+        const elNeedle = document.getElementById('needle');
+        const prizeSelector = document.getElementById('prize-selector');
+        
+        const stagePrizeName = document.getElementById('stage-prize-name'); 
+        const stagePrizeQty = document.getElementById('stage-prize-qty');
+        const stagePrizeImg = document.getElementById('stage-prize-img'); // Image Element
+
+        const dashPrizeName = document.getElementById('dash-prize-name');    
+        const dashPrizeQty = document.getElementById('dash-prize-qty');      
+        const countDisplay = document.getElementById('count');
+        const tableBody = document.getElementById('dashboard-table-body');
+        
+        const btnRemoteStart = document.getElementById('btn-remote-start');
+        const btnRemoteStop = document.getElementById('btn-remote-stop');
+
+        // Sounds
+        const sndStart = document.getElementById('sfx-start'); 
+        const sndRev = document.getElementById('sfx-rev');
+        const sndBrake = document.getElementById('sfx-brake'); 
+        const sndWin = document.getElementById('sfx-win');
+        const sndBgm = document.getElementById('bgm-player');
+        const allSounds = [sndStart, sndRev, sndBrake, sndWin, sndBgm];
+
+        window.onload = function() {
+            loadSystemState();
+            initPrizeDropdown();
+            updatePrizeSelection();
+            updateCount();
+            renderDashboard();
+            
+            // Set initial inputs
+            document.getElementById('ticker-input').value = tickerMessage;
+            document.getElementById('ticker-spd').value = tickerSpeed;
+
+            // Link ESC key to Fullscreen Toggle
+            if (isReceiver) {
+                document.addEventListener('fullscreenchange', () => {
+                    const btn = document.getElementById('btn-fs-toggle');
+                    if (document.fullscreenElement) {
+                        btn.innerText = "✖"; // Show exit icon
+                    } else {
+                        btn.innerText = "⛶"; // Show enter icon
+                    }
+                });
+                
+                // Preload all audio on load
+                allSounds.forEach(s => s.load());
+                
+                // Initialize ticker on receiver
+                if(currentTickerMsg !== tickerMessage || currentTickerSpd !== tickerSpeed) {
+                    updateReceiverTicker(tickerMessage, tickerSpeed);
+                    currentTickerMsg = tickerMessage;
+                    currentTickerSpd = tickerSpeed;
+                }
+            }
+        };
+
+        window.addEventListener('message', (event) => {
+            const data = event.data;
+            if (!data || !data.type) return;
+
+            if (isReceiver) {
+                if (data.type === 'SYNC_DATA') {
+                    document.getElementById('name-input').value = data.names;
+                    prizesData = data.prizesData;
+                    winnersLog = data.winnersLog;
+                    initPrizeDropdown();
+                    prizeSelector.value = data.selectedIndex;
+                    
+                    // Update Main Display Prize
+                    updatePrizeSelection(); 
+                    
+                    updateCount();
+                    renderReceiverWinnerList(); 
+                    
+                    // --- INTELLIGENT TICKER SYNC ---
+                    // Ticker runs independently. Only update if text/speed REALLY changed.
+                    if(data.tickerMsg !== currentTickerMsg || data.tickerSpd != currentTickerSpd) {
+                        updateReceiverTicker(data.tickerMsg, data.tickerSpd);
+                        currentTickerMsg = data.tickerMsg;
+                        currentTickerSpd = data.tickerSpd;
+                    }
+                } 
+                else if (data.type === 'CMD_SPIN') phase1RevUp();
+                else if (data.type === 'CMD_STOP') phase2Drift(data.duration);
+                else if (data.type === 'CMD_PROMO') showPromo(data.imageData);
+                else if (data.type === 'CMD_CLOSE_PROMO') closePromo();
+                else if (data.type === 'CMD_BGM') handleBgmCommand(data);
+                else if (data.type === 'CMD_TICKER') {
+                    updateReceiverTicker(data.msg, data.spd);
+                    currentTickerMsg = data.msg;
+                    currentTickerSpd = data.spd;
+                }
+            } 
+            else {
+                if (data.type === 'REPORT_WIN') handleRemoteWin(data.winnerName);
+            }
+        });
+
+        // --- TICKER LOGIC ---
+        function sendTickerUpdate() {
+            const msg = document.getElementById('ticker-input').value;
+            const spd = document.getElementById('ticker-spd').value;
+            tickerMessage = msg;
+            tickerSpeed = spd;
+            
+            if(popupWindow && !popupWindow.closed) {
+                popupWindow.postMessage({ type: 'CMD_TICKER', msg: msg, spd: spd }, '*');
+            }
+            // Save state
+            saveSystemState();
+        }
+
+        function updateReceiverTicker(msg, spd) {
+            const el = document.getElementById('display-ticker-text');
+            if(!el) return;
+            
+            // Remove animation to reset it
+            el.style.animation = 'none';
+            el.offsetHeight; /* trigger reflow */
+            el.style.animation = null; 
+            
+            el.innerText = msg;
+            el.style.animationDuration = spd + 's';
+        }
+
+        // --- NEW: PRIZE IMAGE MAPPING LOGIC ---
+        function getPrizeImage(prizeName) {
+            const prizeMappings = {
+                "Phone 17 / 256GB": "iPhone_17.png",
+                "iPad 128 GB / WIFI": "iPad_128_GB_WIFI.png",
+                "Xiaomi Robot Vacuum E5": "Xiaomi_Robot_Vacuum_E5.png",
+                "Xiaomi Smart Air Purifier 4 Compact": "Xiaomi_Smart_Air_Purifier_4_Compact.png",
+                "Xiaomi Redmi Watch 3 Active": "Xiaomi Redmi Watch 3 Active.png",
+                "บัตรโลตัส 500 บาท": "บัตรโลตัส_500_บาท.png",
+                "บัตรโลตัส 300 บาท": "บัตรโลตัส 300 บาท.png",
+                "บัตรโลตัส 200 บาท": "บัตรโลตัส_200_บาท.png",
+                "รางวัลพิเศษ": "กล่องของขวัญธีม autoclik.PNG"
+            };
+            return prizeMappings[prizeName] || "";
+        }
+
+        // --- CONTROLLER FUNCTIONS ---
+        function openPopup() {
+            popupWindow = window.open(window.location.href, '_blank', 'width=1200,height=800');
+            if (popupWindow) {
+                document.getElementById('conn-status').innerHTML = "🟢 Connected";
+                document.getElementById('conn-status').classList.add('connected');
+                setTimeout(() => sendDataToChild(), 1000);
+            } else {
+                alert("⚠️ Popup ถูกบล็อก! กรุณากดอนุญาตที่แถบ URL");
+            }
+        }
+
+        function sendDataToChild() {
+            if (popupWindow && !popupWindow.closed) {
+                const payload = {
+                    type: 'SYNC_DATA',
+                    names: document.getElementById('name-input').value,
+                    prizesData: prizesData,
+                    winnersLog: winnersLog,
+                    selectedIndex: prizeSelector.value,
+                    tickerMsg: tickerMessage,
+                    tickerSpd: tickerSpeed
+                };
+                popupWindow.postMessage(payload, '*');
+            }
+        }
+
+        function remoteCommand(cmd) {
+            // Safety check for empty names
+            if (cmd === 'SPIN' && names.length === 0) {
+                alert("⚠️ กรุณาใส่รายชื่อผู้เล่นก่อนเริ่ม!");
+                return;
+            }
+
+            if (popupWindow && !popupWindow.closed) {
+                if (cmd === 'SPIN') {
+                    popupWindow.postMessage({ type: 'CMD_SPIN' }, '*');
+                    btnRemoteStart.style.display = 'none';
+                    btnRemoteStop.style.display = 'inline-block';
+                } else if (cmd === 'STOP') {
+                    const duration = parseInt(document.getElementById('spin-duration').value) || 3000;
+                    popupWindow.postMessage({ type: 'CMD_STOP', duration: duration }, '*');
+                    btnRemoteStart.style.display = 'inline-block';
+                    btnRemoteStop.style.display = 'none';
+                }
+            } else {
+                if(!isReceiver && cmd !== 'CLOSE_PROMO') alert("❌ ยังไม่ได้เปิดจอแสดงผล");
+            }
+        }
+
+        function handleRemoteWin(winnerName) {
+            const prize = prizesData[selectedPrizeIndex];
+            if (!prize.isInfinite) prize.current--;
+            
+            // --- UPDATE: Count occurrences before removing ---
+            const originalQuota = names.filter(n => n === winnerName).length;
+            
+            // Remove ALL instances (Standard rule: 1 person wins, remove all their tickets)
+            names = names.filter(n => n !== winnerName);
+            
+            // Save quota in log
+            winnersLog.unshift({ 
+                prize: prize.name, 
+                name: winnerName, 
+                timestamp: new Date().getTime(),
+                quota: originalQuota // Save this for DQ restoration
+            });
+
+            document.getElementById('name-input').value = names.join('\n');
+            
+            updatePrizeSelection();
+            renderDashboard();
+            updateCount();
+            saveSystemState();
+            sendDataToChild();
+            
+            btnRemoteStart.style.display = 'inline-block';
+            btnRemoteStop.style.display = 'none';
+        }
+
+        // --- UPDATED: DISQUALIFY LOGIC (ALWAYS RETURN PRIZE) ---
+        function disqualifyWinner(index) {
+            const logIndex = winnersLog.length - 1 - index; 
+            const winner = winnersLog[logIndex];
+            
+            if(!confirm(`❌ ต้องการสละสิทธิ์คุณ "${winner.name}" ใช่หรือไม่? \n(รางวัลจะถูกคืนกลับสู่ระบบทันที)`)) return;
+
+            // 1. ALWAYS Return Prize Count (Regardless of name return)
+            const prizeObj = prizesData.find(p => p.name === winner.prize);
+            if(prizeObj && !prizeObj.isInfinite) {
+                prizeObj.current++; 
+            }
+
+            // 2. Remove from Log
+            winnersLog.splice(logIndex, 1);
+
+            // 3. Option: Return Name to Pool
+            if(confirm(`↩️ ต้องการคืนชื่อ "${winner.name}" กลับเข้ารายชื่อผู้เล่นด้วยหรือไม่? \n(กด OK เพื่อคืนชื่อ / กด Cancel เพื่อไม่คืนชื่อ)`)) {
+                // --- UPDATE: Restore ALL original entries ---
+                const restoreCount = winner.quota || 1; // Default to 1 if old data
+                for(let i=0; i<restoreCount; i++) {
+                    names.push(winner.name);
+                }
+                document.getElementById('name-input').value = names.join('\n');
+                alert(`✅ คืนชื่อ "${winner.name}" จำนวน ${restoreCount} สิทธิ์ เรียบร้อยแล้ว`);
+            }
+
+            // 4. Update UI
+            updatePrizeSelection();
+            renderDashboard();
+            updateCount();
+            saveSystemState();
+            sendDataToChild();
+        }
+
+        // --- EXCEL IMPORT ---
+        function handleExcelUpload(event) {
+            const file = event.target.files[0];
+            if(!file) return;
+
+            // Get selected column index from Dropdown
+            const targetColIndex = parseInt(document.getElementById('excel-col-select').value) || 0;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const jsonData = XLSX.utils.sheet_to_json(firstSheet, {header:1});
+                
+                let extractedNames = [];
+                jsonData.forEach(row => {
+                    if(row[targetColIndex] && typeof row[targetColIndex] === 'string' && row[targetColIndex].trim() !== '') {
+                        extractedNames.push(row[targetColIndex].trim());
+                    } else if (row[targetColIndex] && typeof row[targetColIndex] === 'number') {
+                        extractedNames.push(row[targetColIndex].toString());
+                    }
+                });
+
+                if(extractedNames.length > 0) {
+                    const currentText = document.getElementById('name-input').value;
+                    const separator = currentText.trim() === '' ? '' : '\n';
+                    document.getElementById('name-input').value = currentText + separator + extractedNames.join('\n');
+                    updateCount();
+                    saveSystemState();
+                    if(!isReceiver) sendDataToChild();
+                    const colName = document.getElementById('excel-col-select').options[targetColIndex].text;
+                    alert(`✅ ดึงข้อมูลจาก ${colName} สำเร็จ (${extractedNames.length} รายชื่อ)`);
+                } else {
+                    alert(`⚠️ ไม่พบข้อมูลใน Column ที่เลือก (${targetColIndex}) ของไฟล์ Excel`);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = ''; 
+        }
+
+        // --- AUDIO SYSTEM (UPDATED Logic) ---
+        function handleBgmUpload(event) {
+            const file = event.target.files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    if(popupWindow && !popupWindow.closed) {
+                        popupWindow.postMessage({ type: 'CMD_BGM', action: 'LOAD', src: e.target.result }, '*');
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function sendBGM(action, val) {
+            if(popupWindow && !popupWindow.closed) {
+                popupWindow.postMessage({ type: 'CMD_BGM', action: action, value: val }, '*');
+            } else {
+                if(action === 'VOLUME') { /* Just UI update */ }
+                else alert("❌ ยังไม่ได้เปิดจอแสดงผล");
+            }
+        }
+
+        function handleBgmCommand(data) {
+            // Clear any existing fade interval to prevent conflicts
+            clearInterval(fadeInterval);
+
+            const audio = document.getElementById('bgm-player');
+            if(!audio) return; // Prevent Error if element not found
+
+            if(data.action === 'LOAD') {
+                audio.src = data.src;
+                audio.volume = baseBgmVolume; 
+            } else if (data.action === 'PLAY') {
+                audio.volume = baseBgmVolume; // Force reset volume
+                audio.play().catch(e => console.log("Audio Error:", e));
+            } else if (data.action === 'STOP') {
+                audio.pause();
+                audio.currentTime = 0;
+            } else if (data.action === 'VOLUME') {
+                baseBgmVolume = parseFloat(data.value);
+                if(!audio.paused) audio.volume = baseBgmVolume;
+            } else if (data.action === 'FADE_IN') {
+                // Fade In Logic
+                audio.volume = 0;
+                audio.play().catch(e => console.log("Audio Error:", e));
+                fadeAudioTo(audio, baseBgmVolume, 2000, false);
+            } else if (data.action === 'FADE_OUT') {
+                // Fade Out Logic
+                fadeAudioTo(audio, 0, 2000, true);
+            } else if (data.action === 'FADE') {
+                // Backwards compatibility for older versions
+                fadeAudioTo(audio, 0, 1000, true);
+            }
+        }
+        
+        function fadeAudioTo(audioEl, targetVol, duration, stopAfter = false) {
+            clearInterval(fadeInterval);
+            const stepTime = 50;
+            const stepVol = (targetVol - audioEl.volume) / (duration / stepTime);
+            
+            fadeInterval = setInterval(() => {
+                let newVol = audioEl.volume + stepVol;
+                
+                // Cap volume to target range to prevent overshooting
+                if ((stepVol > 0 && newVol >= targetVol) || (stepVol < 0 && newVol <= targetVol)) {
+                    newVol = targetVol;
+                    clearInterval(fadeInterval);
+                    if(stopAfter) {
+                        audioEl.pause();
+                        audioEl.currentTime = 0; // Optional: Reset track
+                    }
+                }
+                
+                // Clamp 0-1
+                if(newVol < 0) newVol = 0;
+                if(newVol > 1) newVol = 1;
+
+                audioEl.volume = newVol;
+            }, stepTime);
+        }
+
+        // --- EXISTING HELPER FUNCTIONS ---
+        function handlePromoUpload(event) {
+            const files = event.target.files;
+            const grid = document.getElementById('promo-grid');
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imageData = e.target.result; 
+                    const img = document.createElement('img');
+                    img.src = imageData;
+                    img.className = 'promo-thumb';
+                    img.onclick = () => togglePromo(img, imageData);
+                    grid.appendChild(img);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function togglePromo(imgElement, imageData) {
+            if (isReceiver) return; 
+            if (!popupWindow || popupWindow.closed) { alert("❌ ยังไม่ได้เปิดจอแสดงผล"); return; }
+
+            if (currentActiveImageSrc === imageData) {
+                popupWindow.postMessage({ type: 'CMD_CLOSE_PROMO' }, '*');
+                imgElement.classList.remove('active-live');
+                currentActiveImageSrc = null;
+            } else {
+                document.querySelectorAll('.promo-thumb').forEach(el => el.classList.remove('active-live'));
+                popupWindow.postMessage({ type: 'CMD_PROMO', imageData: imageData }, '*');
+                imgElement.classList.add('active-live');
+                currentActiveImageSrc = imageData;
+            }
+        }
+
+        function showPromo(imageData) {
+            const overlay = document.getElementById('promo-overlay');
+            const img = document.getElementById('promo-image');
+            img.src = imageData;
+            overlay.classList.add('active');
+        }
+
+        function closePromo() {
+            document.getElementById('promo-overlay').classList.remove('active');
+        }
+
+        function renderDashboard() {
+            if(isReceiver) return;
+            tableBody.innerHTML = "";
+            if (winnersLog.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#666; padding:20px;">ยังไม่มีประวัติผู้ชนะ</td></tr>';
+                return;
+            }
+            winnersLog.forEach((w, index) => {
+                const tr = document.createElement('tr');
+                const displayNum = winnersLog.length - index;
+                tr.innerHTML = `
+                    <td>${displayNum}</td>
+                    <td style="color:#FF8800; font-weight:bold;">${w.prize}</td>
+                    <td style="color:#fff;">${w.name}</td>
+                    <td style="text-align:center;">
+                        <button class="btn-dq" onclick="disqualifyWinner(${index})">❌ สละสิทธิ์</button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+        
+        // NEW: Render Receiver Winner List
+        function renderReceiverWinnerList() {
+            if(!isReceiver) return;
+            const container = document.getElementById('receiver-winner-list');
+            if(!container) return;
+            
+            container.innerHTML = "";
+            // Show only top 8 recent winners
+            const recent = winnersLog.slice(0, 8);
+            
+            recent.forEach(w => {
+                const div = document.createElement('div');
+                div.className = 'winner-item';
+                div.innerHTML = `
+                    <div class="w-name">${w.name}</div>
+                    <div class="w-prize">${w.prize}</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function initPrizeDropdown() {
+            const currentVal = prizeSelector.value;
+            prizeSelector.innerHTML = "";
+            prizesData.forEach((p, index) => {
+                const option = document.createElement("option");
+                option.value = index;
+                option.text = p.name;
+                prizeSelector.appendChild(option);
+            });
+            if(currentVal && currentVal < prizesData.length) prizeSelector.value = currentVal;
+            else prizeSelector.value = 0;
+        }
+
+        function updatePrizeSelection() {
+            selectedPrizeIndex = parseInt(prizeSelector.value);
+            const prize = prizesData[selectedPrizeIndex];
+            
+            // Update Dashboard
+            dashPrizeName.innerText = prize.name;
+            
+            // Update Receiver Stage (Top Card)
+            if(stagePrizeName) stagePrizeName.innerText = prize.name;
+            
+            // --- UPDATED IMAGE LOGIC HERE ---
+            if(stagePrizeImg) {
+                const imageFile = getPrizeImage(prize.name);
+                if (imageFile) {
+                    stagePrizeImg.src = imageFile;
+                    stagePrizeImg.style.display = 'block';
+                } else {
+                    stagePrizeImg.style.display = 'none';
+                }
+            }
+            // --------------------------------
+            
+            // --- NEW: CHECK IF NAMES EXIST ---
+            if (names.length === 0) {
+                dashPrizeQty.innerText = "รอรายชื่อ...";
+                dashPrizeQty.style.color = '#888';
+                
+                btnRemoteStart.disabled = true;
+                btnRemoteStart.style.background = "#555";
+                btnRemoteStart.style.cursor = "not-allowed";
+                btnRemoteStart.innerText = "⚠️ ใส่รายชื่อก่อน";
+                return; // Stop here logic for button
+            }
+            
+            if (prize.isInfinite) {
+                dashPrizeQty.innerText = "ไม่จำกัด (∞)";
+                if(stagePrizeQty) {
+                    stagePrizeQty.innerText = "ไม่จำกัด";
+                    stagePrizeQty.style.background = "#9933cc";
+                }
+                btnRemoteStart.disabled = false;
+                btnRemoteStart.style.background = "linear-gradient(to right, #9933cc, #660099)";
+                btnRemoteStart.innerText = "▶️ SPIN (FREE)";
+            } else {
+                const textQty = `${prize.current} / ${prize.total}`;
+                dashPrizeQty.innerText = textQty;
+                if(stagePrizeQty) {
+                    stagePrizeQty.innerText = `คงเหลือ: ${prize.current}`;
+                    stagePrizeQty.style.background = (prize.current > 0) ? "var(--primary)" : "#dc3545";
+                }
+
+                if (prize.current <= 0) {
+                    dashPrizeQty.style.color = 'red';
+                    dashPrizeQty.innerText += " (หมด)";
+                    btnRemoteStart.disabled = true;
+                    btnRemoteStart.style.background = "#555";
+                    btnRemoteStart.style.cursor = "not-allowed";
+                    btnRemoteStart.innerText = "หมดแล้ว (EMPTY)";
+                } else {
+                    dashPrizeQty.style.color = '#fff';
+                    btnRemoteStart.disabled = false;
+                    btnRemoteStart.style.background = "linear-gradient(to right, #FF6600, #FF4500)";
+                    btnRemoteStart.style.cursor = "pointer";
+                    btnRemoteStart.innerText = "▶️ SPIN START";
+                }
+            }
+        }
+
+        document.getElementById('name-input').addEventListener('input', () => {
+            updateCount();
+            saveSystemState();
+            if(!isReceiver) sendDataToChild();
+        });
+        
+        prizeSelector.addEventListener('change', () => {
+             updatePrizeSelection();
+             saveSystemState();
+             if(!isReceiver) sendDataToChild();
+        });
+
+        function updateCount() {
+            const rawText = document.getElementById('name-input').value;
+            const list = rawText.split('\n').filter(t => t.trim() !== '');
+            countDisplay.innerText = list.length;
+            names = list;
+            // Trigger button state update when names change
+            updatePrizeSelection(); 
+        }
+
+        function phase1RevUp() {
+            if (isReceiver) {
+                isRunning = true;
+                elName.style.color = 'var(--primary)';
+                elName.classList.add('blur-fast');
+                
+                clearInterval(fadeInterval); 
+                if(!sndBgm.paused) fadeAudioTo(sndBgm, baseBgmVolume * 0.2, 500); 
+
+                sndStart.currentTime = 0; sndStart.play();
+                
+                setTimeout(() => { if(isRunning) sndRev.play(); }, 600);
+                
+                let lastTime = 0;
+                const revLoop = (timestamp) => {
+                    if(!isRunning) return;
+                    if (timestamp - lastTime > 30) {
+                        elName.innerText = names[Math.floor(Math.random() * names.length)];
+                        lastTime = timestamp;
+                    }
+                    const vibration = 120 + Math.sin(timestamp / 20) * 5; 
+                    elNeedle.style.transform = `translate(-50%, -100%) rotate(${vibration}deg)`;
+                    animationFrameId = requestAnimationFrame(revLoop);
+                };
+                animationFrameId = requestAnimationFrame(revLoop);
+            }
+        }
+
+        function phase2Drift(duration = 3000) {
+            if (!isRunning) return;
+            cancelAnimationFrame(animationFrameId);
+            sndRev.pause(); sndRev.currentTime = 0; sndBrake.play();
+            
+            let startTime = null;
+            let startAngle = 120;
+            let endAngle = -120;
+            const brakeLoop = (timestamp) => {
+                if (!startTime) startTime = timestamp;
+                const elapsed = timestamp - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                const ease = 1 - Math.pow(1 - progress, 3);
+                
+                const currentAngle = startAngle + (endAngle - startAngle) * ease;
+                elNeedle.style.transform = `translate(-50%, -100%) rotate(${currentAngle}deg)`;
+                
+                if (Math.random() > ease * 0.8) { 
+                      elName.innerText = names[Math.floor(Math.random() * names.length)];
+                }
+
+                if (progress < 1) {
+                    if(progress > 0.8) elName.classList.remove('blur-fast');
+                    requestAnimationFrame(brakeLoop);
+                } else {
+                    finalizeWinner(); 
+                }
+            };
+            requestAnimationFrame(brakeLoop);
+        }
+
+        function finalizeWinner() {
+            const winnerIndex = Math.floor(Math.random() * names.length);
+            const winnerName = names[winnerIndex];
+            isRunning = false;
+            
+            elName.innerText = winnerName; 
+            elName.style.color = "#FFFFFF";
+            elName.classList.remove('blur-fast');
+            elNeedle.style.transform = `translate(-50%, -100%) rotate(-120deg)`;
+            
+            const flash = document.getElementById('flash-overlay');
+            flash.style.animation = "flashAnim 0.5s ease-out";
+            setTimeout(() => { flash.style.animation = ""; }, 500);
+            
+            confetti({ particleCount: 250, spread: 100, origin: { y: 0.7 }, colors: ['#FF6600', '#FFFFFF', '#FFD700'] });
+            
+            sndStart.pause(); sndStart.currentTime = 0;
+            sndRev.pause(); sndRev.currentTime = 0;
+            sndBrake.pause(); sndBrake.currentTime = 0;
+            sndWin.currentTime = 0;
+            sndWin.volume = 1.0;
+            sndWin.play();
+            
+            if(!sndBgm.paused) {
+                setTimeout(() => {
+                    fadeAudioTo(sndBgm, baseBgmVolume, 2000);
+                }, 2000);
+            }
+
+            if (isReceiver && window.opener) {
+                window.opener.postMessage({ type: 'REPORT_WIN', winnerName: winnerName }, '*');
+            }
+        }
+
+        function saveSystemState() {
+            if (!isReceiver) {
+                const state = {
+                    names: document.getElementById('name-input').value,
+                    prizesData: prizesData,
+                    winnersLog: winnersLog,
+                    selectedPrizeIndex: prizeSelector.value,
+                    tickerMsg: tickerMessage,
+                    tickerSpd: tickerSpeed
+                };
+                localStorage.setItem('autoclik_data_010_14', JSON.stringify(state)); 
+            }
+        }
+
+        function loadSystemState() {
+            let saved = localStorage.getItem('autoclik_data_010_14');
+            if(!saved) saved = localStorage.getItem('autoclik_data_010_13'); 
+            if (saved) {
+                const state = JSON.parse(saved);
+                document.getElementById('name-input').value = state.names || "";
+                if(state.prizesData) prizesData = state.prizesData;
+                if(state.winnersLog) winnersLog = state.winnersLog;
+                if(state.tickerMsg) tickerMessage = state.tickerMsg;
+                if(state.tickerSpd) tickerSpeed = state.tickerSpd;
+                if(state.selectedPrizeIndex !== undefined) {
+                    setTimeout(() => {
+                        prizeSelector.value = state.selectedPrizeIndex;
+                        updatePrizeSelection();
+                    }, 50);
+                }
+            }
+        }
+
+        function resetSystem() {
+            if(confirm("⚠️ ล้างข้อมูลทั้งหมดใช่หรือไม่?")) {
+                const keys = ['autoclik_data_010_14', 'autoclik_data_010_13', 'autoclik_data_010_0'];
+                keys.forEach(k => localStorage.removeItem(k));
+                location.reload();
+            }
+        }
+
+        function exportWinners() {
+            if(winnersLog.length === 0) return alert("ยังไม่มีรายชื่อผู้ชนะ");
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFFลำดับ,รางวัล,ผู้โชคดี\n";
+            [...winnersLog].reverse().forEach((w, index) => {
+                csvContent += `${index + 1},"${w.prize}","${w.name}"\n`;
+            });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "autoclik_winners.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            allSounds.forEach(s => s.muted = isMuted);
+            document.querySelector('.btn-mute').innerText = isMuted ? "🔇" : "🔊";
+        }
+
+        function togglePresentationMode() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err=>{});
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+    </script>
+</body>
+</html>
